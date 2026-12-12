@@ -105,8 +105,8 @@ body.shake main{animation:shake .5s}
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 24px;align-items:start}
   .center{display:contents}
   .center>*{grid-column:1}
-  #result{grid-row:1}.ctlrow{grid-row:2}#statbox{grid-row:3}#event{grid-row:4}#colbtn{grid-row:5}#col{grid-row:6}#adminrow{grid-row:7}#alock{grid-row:8}#admin{grid-row:9}
-  .side{display:block;position:relative;grid-column:2;grid-row:1/8;align-self:stretch} /* spans down to the Reset save row */
+  #result{grid-row:1}.ctlrow{grid-row:2}#statbox{grid-row:3}#colbtn{grid-row:4}#event{grid-row:5}#col{grid-row:6}#adminrow{grid-row:7}#alock{grid-row:8}#admin{grid-row:9}
+  .side{display:block;position:relative;grid-column:2;grid-row:1/5;align-self:stretch} /* ends level with the Collection button; the event banner sits below it so it never changes this height */
   .sidein{display:block;position:absolute;inset:0;overflow-y:auto;border:3px solid var(--ink);border-radius:20px;padding:0 14px 14px}
   #shoph{margin-top:10px}
   #colbtn{margin-top:12px}
