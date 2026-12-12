@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cheese RNG</title>
+<meta name="claude:search" content="A browser luck game where you roll from 2,400 random cheeses across eight rarity tiers, from common cheddar to unreal meme cheeses. Earn coins from rolls and spend them in a shop on luck potions and upgrades. Suspenseful rolls with dramatic rare-pull cutscenes, random luck events, achievements, rebirths, an admin panel, particle bursts, screen shake, flashes and synth sound effects, with a collection list and auto-roll. Similar to RNG or gacha roller games like Sol's RNG.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFF6D6;--ink:#3B2418;--wax:#FFC93C;--rind:#E8892B;--mold:#4A6FA5;--soft:#F3E3A8;--muted:#7A6355;--glow:transparent;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#22170F;--ink:#FFF1C9;--wax:#F2B92E;--soft:#3A2A1C;--muted:#C7AE95;--mold:#8FB0E0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#22170F;--ink:#FFF1C9;--wax:#F2B92E;--soft:#3A2A1C;--muted:#C7AE95;--mold:#8FB0E0;color-scheme:dark}
+*{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 130px;text-align:center}
+h1{font:400 32px/1 "Bagel Fat One",Impact,sans-serif;margin:0 0 12px;color:var(--rind);-webkit-text-stroke:1.5px var(--ink)}
+#result{padding:20px 16px;min-height:170px;border:3px solid var(--ink);border-radius:20px;background:var(--soft);display:flex;flex-direction:column;justify-content:center;box-shadow:0 0 0 0 var(--glow);transition:box-shadow .3s}
+#result.glow{box-shadow:0 0 28px 6px var(--glow)}
+#remoji{font-size:48px;line-height:1.1}
+#rname{font:400 clamp(26px,7vw,36px)/1.1 "Bagel Fat One",Impact,sans-serif;margin:6px 0}
+#rodds{font-weight:800}
+#rquip{color:var(--muted);margin:4px 0 0}
+#result.cycling #rname{opacity:.6;filter:blur(.5px)}
+#result.pop{animation:pop .45s}
+@keyframes pop{30%{transform:scale(1.07)}}
+.stats{color:var(--muted);font-weight:700;margin:12px 0 0}
+#coins{font:400 22px "Bagel Fat One",Impact,sans-serif;color:var(--ink)}
+h2{font:400 24px "Bagel Fat One",Impact,sans-serif;margin:28px 0 4px;text-align:left}
+#found{text-align:left;color:var(--muted);font-weight:700;margin:0 0 12px}
+#grid,#shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;text-align:left}
+#shop{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.c{border:2px solid var(--ink);border-left-width:8px;border-radius:10px;padding:8px 10px;background:var(--soft)}
+.c b{display:block;line-height:1.2}
+.c small{color:var(--muted);font-weight:700;display:block}
+.c button{margin-top:8px;width:100%;height:36px}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:3px solid var(--ink);z-index:5}
+.dock div{max-width:640px;margin:0 auto;display:flex;gap:8px}
+#roll{flex:1;height:60px;border-radius:16px;font:400 26px "Bagel Fat One",Impact,sans-serif;background:var(--wax);color:#3B2418;box-shadow:0 5px 0 var(--rind)}
+#roll:active{transform:translateY(3px);box-shadow:0 2px 0 var(--rind)}
+#roll:disabled{opacity:.75}
+button{font:800 14px Nunito,sans-serif;color:var(--ink);background:var(--soft);border:3px solid var(--ink);border-radius:14px;padding:0 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed="true"]{background:var(--mold);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--mold);outline-offset:3px}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:12;width:100%;height:100%}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:8}
+#flash.on{animation:fl .9s}
+@keyframes fl{15%{opacity:.9}}
+body.shake main{animation:shake .5s}
+@keyframes shake{20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(4px,3px)}}
+#cut{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(10,6,3,.9);text-align:center;padding:24px}
+#cut.on{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;animation:fadein .3s}
+#cut .rays{position:absolute;inset:-60%;background:repeating-conic-gradient(var(--cutc,#fff) 0 5deg,transparent 5deg 15deg);opacity:0;-webkit-mask-image:radial-gradient(circle,#000,transparent 55%);mask-image:radial-gradient(circle,#000,transparent 55%);animation:spinr 9s linear infinite;transition:opacity 1s}
+#cut.go .rays{opacity:.28}
+#cut.rev .rays{opacity:.55;animation-duration:2s}
+@keyframes spinr{to{rotate:360deg}}
+#cut .bar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .5s}
+#cut .top{top:0;transform:translateY(-100%)}
+#cut .bot{bottom:0;transform:translateY(100%)}
+#cut.on .bar{transform:none}
+#cutem,#cuttxt,#cuttier{position:relative}
+#cutem{font-size:clamp(90px,30vw,170px);line-height:1;filter:brightness(0) drop-shadow(0 0 18px var(--cutc,#fff));transform:scale(.25);opacity:0;transition:transform var(--dur,2s) cubic-bezier(.2,.7,.2,1),opacity 1s,filter .25s}
+#cut.go #cutem{transform:scale(1);opacity:1}
+#cut.rev #cutem{filter:none;transform:scale(1.15);transition:transform .4s,filter .25s}
+#cuttier{font:400 clamp(40px,14vw,88px)/1 "Bagel Fat One",Impact,sans-serif;-webkit-text-stroke:2px #000;opacity:0;transform:scale(3)}
+#cut.rev #cuttier{opacity:1;transform:scale(1);transition:transform .35s cubic-bezier(.2,1.6,.4,1),opacity .15s}
+#cut.rev #cuttxt{font-size:clamp(20px,6vw,34px)}
+#cut.rev #cuterr{opacity:0}
+#cut.rev::after{content:"";position:absolute;inset:0;background:var(--cutc);opacity:0;animation:cflash .8s;pointer-events:none}
+@keyframes cflash{15%{opacity:.9}}
+#cut.hit{animation:hit .45s}
+@keyframes hit{20%{transform:translate(-10px,6px)}40%{transform:translate(9px,-7px)}60%{transform:translate(-6px,-4px)}80%{transform:translate(5px,4px)}}
+#cutskip{position:absolute;bottom:calc(11vh + 8px);color:#C7AE95;font-weight:700;opacity:.8}
+#cut .ring{position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;margin:-15vmin 0 0 -15vmin;border:4px solid var(--cutc);border-radius:50%;opacity:0}
+#cut.go:not([data-lv="3"]) .ring{animation:ringp 1.4s infinite}
+#cut .r2{animation-delay:.45s!important}
+#cut .r3{animation-delay:.9s!important}
+@keyframes ringp{from{transform:scale(.3);opacity:.9}to{transform:scale(4);opacity:0}}
+#cuterr{position:absolute;top:calc(11vh + 12px);left:12px;right:12px;margin:0;text-align:left;font:700 14px/1.4 ui-monospace,Menlo,monospace;color:#7CFF8B;white-space:pre-wrap}
+#cut.rumble #cutem,#cut.rumble #cuttxt{animation:rumble .07s infinite}
+@keyframes rumble{25%{translate:var(--amp) calc(var(--amp)*-1)}75%{translate:calc(var(--amp)*-1) var(--amp)}}
+#cut:is([data-lv="5"],[data-lv="6"],[data-lv="7"]).go #cuttxt{animation:glitch .22s infinite}
+@keyframes glitch{0%,100%{text-shadow:3px 0 #f0f,-3px 0 #0ff;translate:0 0}25%{text-shadow:-6px 0 #f0f,6px 0 #0ff;translate:-5px 2px}50%{text-shadow:5px 0 #ff0,-5px 0 #0ff;translate:4px -3px}75%{text-shadow:-3px 0 #f0f,3px 0 #0f0;translate:-2px 1px}}
+#cut:is([data-lv="5"],[data-lv="6"],[data-lv="7"])::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 2px,transparent 2px 4px);pointer-events:none;animation:scan .3s steps(2) infinite}
+@keyframes scan{to{transform:translateY(4px)}}
+#cut.inv{filter:invert(1) hue-rotate(180deg)}
+#cut.white{background:#fff}
+#cut[data-lv="7"] .rays{animation:spinr 3s linear infinite,hue 1.5s linear infinite}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+#cut:is([data-lv="6"],[data-lv="7"]).rev::after{animation:cflash2 1.4s}
+@keyframes cflash2{10%{opacity:1}30%{opacity:.15}50%{opacity:1}75%{opacity:.3}100%{opacity:0}}
+#astop{height:36px;font:700 14px Nunito,sans-serif;color:var(--ink);background:var(--soft);border:3px solid var(--ink);border-radius:12px;padding:0 8px}
+/* layout: one column on phones, roll area + side panel on iPad/PC */
+.layout{display:flex;flex-direction:column}
+.center,.side,.sidein{display:contents}
+#result{order:1}.ctlrow{order:2}#statbox{order:3}#event{order:4}
+#shoph,#shop,#rebirth{order:5}#colbtn{order:7}#col{order:8}#adminrow,#alock,#admin{order:9}
+#colbtn{width:100%;height:48px;margin-top:28px}
+@media (min-width:900px){
+  main{max-width:1100px}
+  h1{font-size:44px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 24px;align-items:start}
+  .center{display:contents}
+  .center>*{grid-column:1}
+  #result{grid-row:1}.ctlrow{grid-row:2}#statbox{grid-row:3}#event{grid-row:4}#colbtn{grid-row:5}#col{grid-row:6}#adminrow{grid-row:7}#alock{grid-row:8}#admin{grid-row:9}
+  .side{display:block;position:relative;grid-column:2;grid-row:1/8;align-self:stretch} /* spans down to the Reset save row */
+  .sidein{display:block;position:absolute;inset:0;overflow-y:auto;border:3px solid var(--ink);border-radius:20px;padding:0 14px 14px}
+  #shoph{margin-top:10px}
+  #colbtn{margin-top:12px}
+  #result{min-height:340px}
+  #remoji{font-size:76px}
+  .dock .dockin{max-width:1068px;padding-right:364px}
+}
+.dock .dockin{display:flex;flex-direction:column;gap:8px}
+.ctlrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.ctlrow button{height:40px;padding:0 14px}
+.dock #roll{flex:none;width:100%}
+.stopl{display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px}
+[hidden]{display:none!important}
+#apwmsg{width:100%;font-weight:700;color:var(--muted)}
+#cuttxt{font:400 clamp(28px,8vw,48px)/1.15 "Bagel Fat One",Impact,sans-serif;animation:pulse .5s infinite alternate}
+@keyframes fadein{from{opacity:0}}
+@keyframes pulse{to{transform:scale(1.08);text-shadow:0 0 28px var(--cutc,#fff)}}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translate(-50%,-180%);z-index:11;background:var(--wax);color:#3B2418;border:3px solid #3B2418;border-radius:14px;padding:8px 16px;font-weight:800;transition:transform .3s;max-width:90vw}
+#toast.on{transform:translate(-50%,0)}
+#event{display:none;margin:12px 0 0;padding:8px;border:3px dashed var(--ink);border-radius:14px;font-weight:800;background:var(--soft)}
+#event.on{display:block}
+#admin{text-align:left;border:3px solid var(--ink);border-radius:18px;padding:4px 14px 14px;margin-top:16px;background:var(--soft)}
+#admin h2{margin-top:12px}
+.arow{display:flex;gap:8px;margin:8px 0}
+.arow input,.arow select{flex:1;min-width:0;height:40px;font:700 15px Nunito,sans-serif;color:var(--ink);background:var(--bg);border:3px solid var(--ink);border-radius:12px;padding:0 10px}
+.arow button,.agrid button{height:40px}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="flash"></div><canvas id="fx"></canvas>
+<div id="cut"><div class="rays"></div><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><pre id="cuterr"></pre><div class="bar top"></div><div class="bar bot"></div><div id="cutem"></div><div id="cuttxt"></div><div id="cuttier"></div><small id="cutskip">tap to skip</small></div><div id="toast" role="status"></div>
+<main>
+  <h1>Cheese RNG</h1>
+  <div class="layout">
+    <div class="center">
+      <div id="result" aria-live="polite">
+    <div id="remoji">🧀</div>
+    <div id="rname">No cheese yet</div>
+    <div id="rodds">Hit roll. Pray to the cheese gods. 🙏</div>
+    <p id="rquip"></p>
+  </div>
+      <div class="ctlrow">
+        <button id="auto" class="autobtn" aria-pressed="false">🔁 Auto roll</button>
+        <button id="mute" class="mutebtn" aria-pressed="false" aria-label="Toggle sound">🔊</button>
+        <label class="stopl">Stop at <select id="astop" aria-label="Auto-stop rarity"><option value="99">never</option><option value="2">Rare+</option><option value="3">Epic+</option><option value="4">Legendary+</option><option value="5">Mythic+</option><option value="6">Secret+</option></select></label>
+      </div>
+      <div class="stats" id="statbox"><span id="coins">0 🪙</span><br>Luck ×<span id="luck">1</span> <span id="pots"></span><br><span id="rolls">0</span> rolls · lucky 2.5× roll in <span id="lucky">10</span> 🍀<br>Best pull: <span id="best">nothing yet</span><br>🏆 <span id="achn">0</span> achievements</div>
+      <div id="event" aria-live="polite"></div>
+      <button id="colbtn" aria-expanded="false">📖 Collection</button>
+      <div id="col" hidden>
+    <p id="found" style="margin-top:12px"></p>
+    <div id="grid"></div>
+  </div>
+      <p class="stats" id="adminrow"><button id="adminbtn" aria-expanded="false" style="height:40px">🛠️ Admin panel</button> <button id="reset" style="height:40px">Reset save</button></p>
+      <div id="alock" class="arow" hidden style="flex-wrap:wrap">
+    <input id="apw" type="password" placeholder="Admin password" autocomplete="off" aria-label="Admin password"><button id="apwgo">Unlock</button><small id="apwmsg"></small>
+  </div>
+      <div id="admin" hidden>
+    <h2>🛠️ Admin panel</h2>
+    <div class="arow"><input id="acoins" type="number" value="1000000" aria-label="Coin amount"><button data-a="coins">Give coins</button></div>
+    <div class="arow"><input id="aluck" type="number" value="1000" min="1" aria-label="Luck multiplier"><button data-a="luck">Set luck ×</button></div>
+    <div class="arow"><input id="acheese" list="alist" placeholder="Type a cheese name…" aria-label="Cheese name"><datalist id="alist"></datalist><button data-a="force">Force next roll</button></div>
+    <div class="arow"><select id="atier" aria-label="Rarity tier"></select><button data-a="tier">Force tier</button></div>
+    <div class="arow"><select id="aevent" aria-label="Event"></select><button data-a="event">Start event</button></div>
+    <div class="agrid">
+      <button data-a="bulk">Roll 1,000 now</button><button data-a="instant">Instant rolls: off</button>
+      <button data-a="maxup">Max all upgrades</button><button data-a="pots">+1,000 potion rolls</button>
+      <button data-a="unlock">Unlock all cheeses</button><button data-a="ach">Unlock achievements</button>
+      <button data-a="endev">End event</button><button data-a="resetach">Reset achievements</button>
+    </div>
+  </div>
+    </div>
+    <aside class="side"><div class="sidein">
+      <h2 id="shoph">Shop</h2>
+      <div id="shop"></div>
+      <div id="rebirth" class="c" style="border-left-color:var(--mold);margin-top:8px"></div>
+    </div></aside>
+  </div>
+</main>
+<div class="dock"><div class="dockin">
+  <button id="roll" title="Space also rolls">ROLL</button>
+</div></div>
+<script>
+// ---------- 60 bases × 40 modifiers = 2,400 cheeses ----------
+// (new entries go at the END of each list so old saves still map)
+const BASES=["Cheddar","Mozzarella","American","Swiss","Colby","Provolone","Monterey Jack","Feta","Gouda","Parmesan","Ricotta","Cream Cheese","Brie","Camembert","Havarti","Muenster","Pepper Jack","Edam","Halloumi","Paneer","Mascarpone","Gruyère","Emmental","Manchego","Asiago","Fontina","Pecorino","Gorgonzola","Roquefort","Stilton","Burrata","Limburger","Taleggio","Comté","Raclette","Époisses","Wensleydale","Casu Marzu","Pule","Moon Cheese",
+"Jarlsberg","Bel Paese","Cotija","Queso Fresco","Oaxaca","Red Leicester","Double Gloucester","Lancashire","Caerphilly","Saint-Nectaire","Reblochon","Morbier","Gjetost","Kashkaval","Sulguni","Labneh","String Cheese","Velveeta","Nacho Cheese","Mimolette"];
+const MODS=[["","🧀",1],["Moldy","🦠",2],["Melty","🫠",3],["Stinky","🤢",4],["Spicy","🌶️",5],["Smoked","💨",6],["Frozen","🧊",8],["Crusty","🍞",10],["Grilled","🔥",12],["Sus","📮",15],["Based","😤",20],["Cursed","💀",25],["Sigma","🗿",35],["Gigachad","💪",50],["Rizzler","😏",70],["Ohio","🌽",100],["Skibidi","🚽",140],["Goofy","🤪",200],["Glitched","👾",300],["Haunted","👻",400],["Diamond","💎",600],["Golden","✨",800],["Radioactive","☢️",1200],["Quantum","⚛️",1800],["Cosmic","🌌",3000],["Ancient","🏺",5000],["Royal","👑",8000],["Divine","😇",15000],["Forbidden","🚫",30000],["The One True","🐐",100000],
+["Wet","💧",7],["Crispy","🥨",9],["Bussin","🤤",18],["NPC","🤖",30],["Cracked","🥚",45],["Mewing","🤫",90],["Aura","🌀",250],["Galactic","🪐",2200],["Infinite","♾️",50000],["Admin","🛠️",250000]];
+const TIERS=[ // [max odds, name, color, quips]
+ [50,"Common","#9A8B7A",["Mid. Absolutely mid.","Skill issue.","Your fridge already has this."]],
+ [500,"Uncommon","#4F9A4F",["Not bad. Not gouda either.","Okay, slightly cooler."]],
+ [5e3,"Rare","#4A6FA5",["A rare one. Don’t get cocky.","Mom, get the camera!"]],
+ [5e4,"Epic","#9B30FF",["The cheese gods noticed you.","Main character moment."]],
+ [5e5,"Legendary","#E0A800",["Touch grass after this.","Screenshot or it didn’t happen."]],
+ [5e6,"Mythic","#E8452B",["Mythic?! Are you hacking?","The universe glitched for you."]],
+ [5e7,"Secret","#FF3DA5",["This shouldn’t exist. Tell nobody.","You broke the game. Congrats, I guess."]],
+ [Infinity,"Unreal","#00B8C8",["Admin, is that you?","Reality.exe has stopped working."]]
+];
+TIERS.forEach((t,i)=>t[4]=i);
+const CHEESES=[],BYNAME={};
+BASES.forEach((b,i)=>MODS.forEach(([m,e,mult])=>CHEESES.push({n:(m?m+" ":"")+b,e,w:1/(Math.round(2*1.1**i)*mult)})));
+const W=CHEESES.reduce((a,c)=>a+c.w,0);
+CHEESES.forEach(c=>{c.o=Math.round(W/c.w);c.t=TIERS.find(t=>c.o<t[0]);c.coin=Math.max(1,Math.round(c.o**.35));BYNAME[c.n]=c});
+const BYRARE=[...CHEESES].sort((a,b)=>b.o-a.o);
+
+// ---------- save (+ migrate the old 1,200-cheese save) ----------
+const fresh=()=>({rolls:0,got:{},best:null,coins:0,cracker:0,fondue:0,up:{magnet:0,clover:0,speed:0,bank:0},ach:{},rebirths:0,life:0});
+let s=fresh();
+try{
+  const d=JSON.parse(localStorage.getItem("cheese-rng-v3"));
+  if(d&&d.got)s=Object.assign(fresh(),d);
+  else{const o=JSON.parse(localStorage.getItem("cheese-rng-1k"));
+    if(o&&o.got){const nm=id=>{const m=MODS[id%30][0];return (m?m+" ":"")+BASES[Math.floor(id/30)]};
+      s.rolls=o.rolls;for(const id in o.got)s.got[nm(+id)]=o.got[id];if(o.best>=0)s.best=nm(o.best)}}
+}catch(e){}
+let muted=false;try{muted=localStorage.getItem("cheese-mute")==="1"}catch(e){}
+const $=id=>document.getElementById(id);
+function save(){try{localStorage.setItem("cheese-rng-v3",JSON.stringify(s))}catch(e){}}
+
+// ---------- shop ----------
+const SHOP=[
+ {k:"cracker",e:"🧪",n:"Rennet Potion",d:"Adds 5 rolls of 2× luck",cost:()=>90},
+ {k:"fondue",e:"⚗️",n:"Mega Rennet Elixir",d:"Adds 5 rolls of 5× luck",cost:()=>250},
+ {k:"magnet",e:"🧲",n:"Cheese Magnet",d:"+8% luck forever",max:20,cost:l=>Math.round(200*1.75**l)},
+ {k:"clover",e:"🍀",n:"Clover Farm",d:"Lucky rolls come 1 roll sooner",max:7,cost:l=>Math.round(150*2.2**l)},
+ {k:"speed",e:"⏩",n:"Roll Speed",d:"Rolls spin faster",max:5,cost:l=>Math.round(150*2.2**l)},
+ {k:"bank",e:"💰",n:"Cheese Bank",d:"+25% coins per roll",max:10,cost:l=>Math.round(200*2**l)}
+];
+const isUp=it=>it.max!==undefined;
+function buy(i){
+  const it=SHOP[i],lv=s.up[it.k]||0,c=it.cost(lv);
+  if(s.coins<c||(isUp(it)&&lv>=it.max))return;
+  s.coins-=c;if(isUp(it))s.up[it.k]=lv+1;else s[it.k]+=5;
+  [880,1175,1568].forEach((f,j)=>tone(f,.12,"triangle",.08,j*.06)); // ka-ching
+  save();render();
+}
+function renderShop(){
+  $("shop").innerHTML=SHOP.map((it,i)=>{const lv=s.up[it.k]||0,c=it.cost(lv),maxed=isUp(it)&&lv>=it.max;
+    const info=isUp(it)?`Lv ${lv}/${it.max}`:`${s[it.k]} rolls left`;
+    return `<div class="c" style="border-left-color:var(--rind)"><b>${it.e} ${it.n}</b><small>${it.d}</small><small>${info}</small>
+    <button data-i="${i}" ${maxed||s.coins<c?"disabled":""}>${maxed?"Maxed":"Buy · "+c.toLocaleString()+" 🪙"}</button></div>`}).join("");
+}
+$("shop").onclick=e=>{const b=e.target.closest("button");if(b)buy(+b.dataset.i)};
+// ---------- rebirth: reset progress for permanent boosts ----------
+const rbNeed=()=>2000+1000*s.rebirths;let rbArmed=false;
+function renderRebirth(){
+  $("rebirth").innerHTML=`<b>🔄 Rebirth ×${s.rebirths}</b><small>Resets coins, upgrades and potions. You keep your collection, achievements and best pull. Each rebirth gives +15% luck and +25% coins forever.</small><small>This life: ${s.life.toLocaleString()} / ${rbNeed().toLocaleString()} rolls</small><button ${s.life<rbNeed()?"disabled":""}>${rbArmed?"Tap again to confirm":"Rebirth"}</button>`;
+}
+$("rebirth").onclick=e=>{
+  if(!e.target.closest("button")||s.life<rbNeed())return;
+  if(!rbArmed){rbArmed=true;setTimeout(()=>{rbArmed=false;renderRebirth()},3000);renderRebirth();return}
+  rbArmed=false;s.rebirths++;s.life=0;s.coins=0;s.cracker=0;s.fondue=0;s.up={magnet:0,clover:0,speed:0,bank:0};
+  [523,659,784,1047,1319,1568].forEach((f,i)=>tone(f,.4,"triangle",.09,i*.09));
+  burst("#FFC93C",160,"🔄",innerWidth/2,innerHeight/2);toast(`🔄 Rebirth ×${s.rebirths}! Permanent boosts upgraded.`);
+  checkAch();save();render();
+};
+const luckyEvery=()=>10-s.up.clover;
+const luckNow=lucky=>(1+.08*s.up.magnet)*(lucky?2.5:1)*(s.cracker>0?2:1)*(s.fondue>0?5:1)*(ev?ev.luck:1)*adminLuck*(1+.15*s.rebirths);
+let adminLuck=1,forced=null,instant=false; // admin panel state
+
+// ---------- toasts ----------
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2800)}
+
+// ---------- random events (about every 2 minutes, 45s long) ----------
+const EVENTS=[
+ {n:"🌧️ Cheese Rain",d:"2× luck",luck:2,coin:1},
+ {n:"🤑 Gold Rush",d:"3× coins",luck:1,coin:3},
+ {n:"🐀 Rat Invasion",d:"2× luck and 2× coins",luck:2,coin:2},
+ {n:"🌑 Blood Moon Brie",d:"5× luck",luck:5,coin:1}
+];
+let ev=null,evEnd=0;
+setInterval(()=>{
+  const now=Date.now(),box=$("event");
+  if(ev&&now>evEnd){ev=null;toast("Event over. Back to being mid.");render()}
+  if(!ev&&Math.random()<1/180){
+    ev=EVENTS[Math.random()<.1?3:Math.floor(Math.random()*3)];evEnd=now+45000;
+    toast(ev.n+" started! "+ev.d);[392,523,784].forEach((f,i)=>tone(f,.25,"triangle",.09,i*.12));render()}
+  box.classList.toggle("on",!!ev);
+  if(ev)box.textContent=`${ev.n} · ${ev.d} · ${Math.ceil((evEnd-now)/1000)}s left`;
+},1000);
+
+// ---------- achievements ----------
+const bo=()=>s.best?BYNAME[s.best].o:0,nFound=()=>Object.keys(s.got).length;
+const ACH=[
+ ["r100","Roll 100 times",()=>s.rolls>=100,100],
+ ["r1k","Roll 1,000 times",()=>s.rolls>=1000,1000],
+ ["r10k","Roll 10,000 times. Touch grass.",()=>s.rolls>=1e4,10000],
+ ["c50","Find 50 cheeses",()=>nFound()>=50,300],
+ ["c250","Find 250 cheeses",()=>nFound()>=250,3000],
+ ["c1k","Find 1,000 cheeses",()=>nFound()>=1000,50000],
+ ["epic","Pull an Epic",()=>bo()>=5e4,500],
+ ["leg","Pull a Legendary",()=>bo()>=5e5,5000],
+ ["myth","Pull a Mythic",()=>bo()>=5e6,25000],
+ ["sec","Pull a Secret",()=>bo()>=5e7,100000],
+ ["rb1","Rebirth for the first time",()=>s.rebirths>=1,5000],
+ ["rb5","Rebirth 5 times",()=>s.rebirths>=5,100000]
+];
+function checkAch(){
+  for(const [k,n,ok,r] of ACH)if(!s.ach[k]&&ok()){s.ach[k]=1;s.coins+=r;
+    toast(`🏆 ${n} · +${r.toLocaleString()} 🪙`);[659,784,1047,1319].forEach((f,i)=>tone(f,.2,"triangle",.08,.4+i*.08))}
+}
+
+// ---------- rare-pull cutscene ----------
+function riser(sec,f0=80,f1=1400,vol=.06){ // rising synth sweep
+  if(muted)return;ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+  o.type="sawtooth";o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+sec);
+  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+sec);g.gain.exponentialRampToValueAtTime(.0001,t+sec+.05);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+sec+.1);
+}
+const CUT_LINES=["","","","⚡ AN EPIC CHEESE APPROACHES…","👑 A LEGENDARY CHEESE APPROACHES…","🔥 MYTHIC CHEESE DETECTED","🤫 …SOMETHING FORBIDDEN STIRS","♾️ REALITY IS MELTING"];
+const CUT_ERR=[[],[],[],[],[],
+ ["> anomaly detected","> rarity out of range"],
+ ["> SIGNAL LOST","> unknown entity: ???","> cheese.exe is not responding","> they are looking at you"],
+ ["> FATAL: REALITY.EXE HAS STOPPED WORKING","> probability = 0.000000%","> mouse.king.status = ANGRY","> rebooting universe… 3","> rebooting universe… 2","> rebooting universe… 1"]];
+// Higher rarity = longer, louder, weirder: rings + particles (Legendary), glitch + scanlines (Mythic),
+// fake system errors + invert flicker (Secret), rainbow rays + whiteout + choir (Unreal)
+function cutscene(c,next){
+  const lv=c.t[4],el=$("cut"),col=c.t[2],dur=[0,0,0,2600,3600,4800,6000,7500][lv],rv=dur*.78;
+  const line=CUT_LINES[lv],errs=CUT_ERR[lv],cx0=innerWidth/2,cy0=innerHeight/2;
+  el.style.setProperty("--cutc",col);el.style.setProperty("--dur",rv+"ms");el.style.setProperty("--amp",[0,0,0,0,2,4,7,11][lv]+"px");
+  el.dataset.lv=lv;
+  $("cutem").textContent=c.e;$("cuttxt").textContent="";$("cuttxt").style.color=col;$("cuterr").textContent="";
+  $("cuttier").textContent=c.t[1].toUpperCase()+"!";$("cuttier").style.color=col;
+  el.className="on";
+  const timers=[];let done=false,n=0,iv;
+  const at=(ms,fn)=>timers.push(setTimeout(fn,ms));
+  const finish=()=>{if(done)return;done=true;timers.forEach(clearTimeout);clearInterval(iv);el.className="";next()};
+  el.onclick=finish; // tap to skip
+  iv=setInterval(()=>{$("cuttxt").textContent=line.slice(0,++n);tone(900+(n%5)*40,.02,"square",.03);if(n>=line.length)clearInterval(iv)},Math.min(55,dur*.3/line.length));
+  // sound: speeding heartbeat + stacked risers (more layers per tier)
+  for(let t=300,gap=700;t<rv;t+=gap,gap=Math.max(160,gap*.84))at(t,()=>{tone(60,.18,"sine",.28);tone(55,.2,"sine",.2,.16)});
+  riser(rv/1000);
+  if(lv>=5)riser(rv/1000,120,2200,.04);
+  if(lv>=6)riser(rv/1000,60,3000,.05);
+  if(lv>=7)riser(rv/1000,200,4200,.04);
+  if(navigator.vibrate&&lv>=4)navigator.vibrate(Array.from({length:lv*3},(_,i)=>i%2?90:50+lv*10));
+  at(80,()=>el.classList.add("go")); // silhouette grows
+  if(lv>=4)at(rv*.35,()=>el.classList.add("rumble")); // screen rumbles harder per tier
+  if(lv>=4)for(let t=200;t<rv;t+=450)at(t,()=>burst(col,10+lv*6,c.e,cx0,cy0)); // sparks while charging
+  errs.forEach((e,i)=>at(dur*.15+i*(rv*.55/errs.length),()=>{$("cuterr").textContent+=e+"\n";tone(1200,.03,"square",.03)}));
+  if(lv>=5)for(let k=0;k<lv*3;k++)at(Math.random()*rv,()=>tone(100+Math.random()*2000,.06,"square",.05)); // glitch noise
+  if(lv>=6)for(let k=0;k<(lv-5)*4;k++)at(rv*.3+Math.random()*rv*.6,()=>{el.classList.add("inv");setTimeout(()=>el.classList.remove("inv"),70)});
+  if(lv>=7)at(rv-500,()=>el.classList.add("white")); // whiteout right before the reveal
+  at(rv,()=>{ // the reveal
+    el.classList.remove("white","inv");el.classList.add("rev","hit");clearInterval(iv);$("cuttxt").textContent=c.n;
+    tone(48,1.2,"sine",.4);tone(1568,.6,"sawtooth",.08);tone(2093,.6,"triangle",.07,.05);
+    if(lv>=5)tone(36,2,"sine",.5);
+    if(lv>=7)[523,659,784,1047,1319].forEach(f=>tone(f,2.2,"sawtooth",.05,.1)); // choir
+    burst(col,100+lv*50,c.e,cx0,cy0);
+    if(lv>=6)at(rv+250,()=>burst(col,150,c.e,cx0,cy0));
+  });
+  at(dur,finish);
+}
+
+// ---------- sound (Web Audio synth, no files) ----------
+let ac=null;
+function tone(f,dur=.1,type="square",vol=.08,delay=0){
+  if(muted)return;
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur);
+}
+const SCALE=[196,262,392,523,659,784,1047,1319,1568,2093,2637];
+function jingle(lv){
+  const notes=lv<4?SCALE.slice(3,4+lv):SCALE.slice(5-lv>0?5-lv:0);
+  notes.forEach((f,i)=>tone(f,lv>2?.35:.15,lv>3?"sawtooth":"triangle",.09,i*.07));
+  if(lv>=4)tone(65,1.2,"sine",.25); // bass boom
+}
+
+// ---------- particles ----------
+const cv=$("fx"),cx=cv.getContext("2d");let parts=[],raf=0;
+function fit(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio}
+addEventListener("resize",fit);fit();
+function burst(col,n,emoji,px,py){
+  const r=$("result").getBoundingClientRect(),x=px??r.left+r.width/2,y=py??r.top+r.height/2;
+  for(let i=0;i<n;i++){const a=Math.random()*6.28,sp=2+Math.random()*(4+n/20);
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,life:60+Math.random()*40,s:3+Math.random()*5,col,em:i%6===0?emoji:null})}
+  if(!raf)raf=requestAnimationFrame(tick);
+}
+function tick(){
+  const d=devicePixelRatio;cx.clearRect(0,0,cv.width,cv.height);
+  parts=parts.filter(p=>p.life-->0);
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.vx*=.99;
+    cx.globalAlpha=Math.min(1,p.life/30);
+    if(p.em){cx.font=`${20*d}px serif`;cx.fillText(p.em,p.x*d,p.y*d)}
+    else{cx.fillStyle=p.col;cx.fillRect(p.x*d,p.y*d,p.s*d,p.s*d)}}
+  raf=parts.length?requestAnimationFrame(tick):0;
+}
+
+// ---------- rolling ----------
+function pick(luck){ // luck boosts anything Uncommon-rare or better
+  const tot=CHEESES.reduce((a,c)=>a+c.w*(c.o>=500?luck:1),0);
+  let r=Math.random()*tot;
+  for(const c of CHEESES){r-=c.w*(c.o>=500?luck:1);if(r<=0)return c}
+  return CHEESES[0];
+}
+let busy=false,auto=false;
+function roll(){
+  if(busy)return;busy=true;$("roll").disabled=true;
+  s.rolls++;s.life++;
+  const lucky=s.rolls%luckyEvery()===0,luck=luckNow(lucky),c=forced||pick(luck),lv=c.t[4];forced=null;
+  if(s.cracker>0)s.cracker--;if(s.fondue>0)s.fondue--;
+  const spd=s.up.speed||0,sp=1-.15*spd; // Roll Speed upgrade: each level = 15% faster
+  const steps=instant?0:Math.max(4,Math.round(lv>=3?24*(1-.08*spd):14*sp)); // rarer = more suspense
+  const res=$("result");res.classList.add("cycling");res.classList.remove("glow");
+  let i=0,cutDone=0;
+  (function cycle(){
+    if(i<steps){const f=CHEESES[Math.floor(Math.random()*CHEESES.length)];
+      $("remoji").textContent=f.e;$("rname").textContent=f.n;$("rname").style.color="";
+      tone(300+i*(lv>=3?40:20),.04,"square",.04);
+      i++;setTimeout(cycle,(60+i*(lv>=3?10:8))*sp);return}
+    if(lv>=3&&!cutDone&&!instant){cutDone=1;cutscene(c,cycle);return}
+    res.classList.remove("cycling");
+    const earned=Math.round(c.coin*(1+.25*s.up.bank)*(1+.25*s.rebirths)*(ev?ev.coin:1));
+    s.coins+=earned;s.got[c.n]=(s.got[c.n]||0)+1;
+    if(!s.best||c.o>BYNAME[s.best].o)s.best=c.n;
+    reveal(c,lucky,earned);checkAch();save();render();
+    busy=false;$("roll").disabled=false;
+    if(auto&&lv>=stopLv){setAuto(false);toast(`Auto-roll stopped: ${c.t[1]}!`)}
+    if(auto)setTimeout(roll,instant?60:lv>=3?1800:Math.round(700*sp));
+  })();
+}
+function reveal(c,lucky,earned){
+  const [,tn,col,q,lv]=c.t;
+  $("remoji").textContent=c.e;$("rname").textContent=c.n;$("rname").style.color=col;
+  $("rodds").textContent=`${tn} · 1 in ${c.o.toLocaleString()} · +${earned.toLocaleString()} 🪙${lucky?" · lucky roll! 🍀":""}`;
+  $("rquip").textContent=q[Math.floor(Math.random()*q.length)];
+  const res=$("result");res.style.setProperty("--glow",col);
+  res.classList.remove("pop");void res.offsetWidth;res.classList.add("pop");
+  if(lv>=2)res.classList.add("glow");
+  jingle(lv);
+  burst(col,[6,15,35,70,120,180,260,340][lv],c.e);
+  if(lv>=3){const f=$("flash");f.style.background=col;f.classList.remove("on");void f.offsetWidth;f.classList.add("on")}
+  if(lv>=4){document.body.classList.remove("shake");void document.body.offsetWidth;document.body.classList.add("shake")}
+  if(lv>=5&&navigator.vibrate)navigator.vibrate([80,40,160]);
+}
+function render(){
+  $("coins").textContent=s.coins.toLocaleString()+" 🪙";
+  $("luck").textContent=+luckNow(false).toFixed(1);
+  $("pots").textContent=(s.cracker?` · 🧪 2× (${s.cracker} left)`:"")+(s.fondue?` · ⚗️ 5× (${s.fondue} left)`:"");
+  $("rolls").textContent=s.rolls.toLocaleString();
+  $("achn").textContent=`${Object.keys(s.ach).length}/${ACH.length}`;
+  $("lucky").textContent=luckyEvery()-(s.rolls%luckyEvery());
+  const b=BYNAME[s.best];
+  $("best").textContent=b?`${b.e} ${b.n} (1 in ${b.o.toLocaleString()})`:"nothing yet";
+  if(!$("col").hidden){ // only build the collection when it's open
+  const have=BYRARE.filter(c=>s.got[c.n]);
+  $("found").textContent=`Found ${have.length.toLocaleString()} of ${CHEESES.length.toLocaleString()} cheeses, rarest first`;
+  $("grid").innerHTML=have.map(c=>`<div class="c" style="border-left-color:${c.t[2]}"><b>${c.e} ${c.n}</b><small>${c.t[1]} · 1 in ${c.o.toLocaleString()} · ×${s.got[c.n]}</small></div>`).join("");}
+  renderRebirth();
+  renderShop();
+}
+
+// ---------- admin panel 🛠️ ----------
+$("alist").innerHTML=CHEESES.map(c=>`<option value="${c.n}">`).join("");
+$("atier").innerHTML=TIERS.map((t,i)=>`<option value="${i}">${t[1]}</option>`).join("");
+$("aevent").innerHTML=EVENTS.map((e,i)=>`<option value="${i}">${e.n} (${e.d})</option>`).join("");
+const ADMIN_PW="CheezeThaBest";let unlocked=false; // client-side only: fine for a game, not real security
+function openAdmin(){const p=$("admin");p.hidden=!p.hidden;$("adminbtn").setAttribute("aria-expanded",!p.hidden)}
+$("adminbtn").onclick=()=>{
+  if(unlocked)return openAdmin();
+  const l=$("alock");l.hidden=!l.hidden;if(!l.hidden)$("apw").focus();
+};
+function tryPw(){
+  if($("apw").value===ADMIN_PW){unlocked=true;$("alock").hidden=true;$("apw").value="";$("apwmsg").textContent="";
+    [784,1047,1568].forEach((f,i)=>tone(f,.15,"triangle",.08,i*.08));toast("🛠️ Access granted. Welcome, admin.");openAdmin()}
+  else{$("apwmsg").textContent="Wrong password. Nice try, hacker. 🧀";tone(140,.3,"sawtooth",.08)}
+}
+$("apwgo").onclick=tryPw;
+$("apw").onkeydown=e=>{if(e.key==="Enter")tryPw()};
+function bulk(n){ // roll n times instantly, then show the best pull
+  let top=null;
+  for(let k=0;k<n;k++){s.rolls++;s.life++;
+    const c=pick(luckNow(s.rolls%luckyEvery()===0));
+    if(s.cracker>0)s.cracker--;if(s.fondue>0)s.fondue--;
+    s.coins+=Math.round(c.coin*(1+.25*s.up.bank)*(1+.25*s.rebirths)*(ev?ev.coin:1));
+    s.got[c.n]=(s.got[c.n]||0)+1;
+    if(!s.best||c.o>BYNAME[s.best].o)s.best=c.n;
+    if(!top||c.o>top.o)top=c}
+  reveal(top,false,0);checkAch();
+  return `Rolled ${n.toLocaleString()} times. Best: ${top.e} ${top.n}`;
+}
+$("admin").onclick=e=>{
+  const b=e.target.closest("button[data-a]");if(!b||busy)return;
+  const val=id=>$(id).value.trim();let msg="";
+  switch(b.dataset.a){
+    case "coins":s.coins=Math.max(0,s.coins+Math.round(+val("acoins")||0));msg="Coins updated. Economy? Never heard of her.";break;
+    case "luck":adminLuck=Math.max(1,+val("aluck")||1);msg=`Admin luck set to ×${adminLuck.toLocaleString()}`;break;
+    case "force":{const x=val("acheese").toLowerCase(),c=CHEESES.find(c=>c.n.toLowerCase()===x);
+      if(!c){msg="No cheese with that name. Pick one from the list.";break}
+      forced=c;msg=`Next roll will be ${c.e} ${c.n}`;break}
+    case "tier":{const pool=CHEESES.filter(c=>c.t[4]==val("atier"));forced=pool[Math.floor(Math.random()*pool.length)];
+      msg=`Next roll will be ${TIERS[val("atier")][1]}`;break}
+    case "event":ev=EVENTS[val("aevent")];evEnd=Date.now()+45000;msg=ev.n+" started!";break;
+    case "endev":evEnd=0;msg="Ending the event…";break;
+    case "bulk":msg=bulk(1000);break;
+    case "instant":instant=!instant;b.textContent="Instant rolls: "+(instant?"on":"off");msg="Instant rolls "+(instant?"on. Zoom zoom.":"off");break;
+    case "maxup":SHOP.filter(isUp).forEach(it=>s.up[it.k]=it.max);msg="All upgrades maxed. Gigachad mode.";break;
+    case "pots":s.cracker+=1000;s.fondue+=1000;msg="+1,000 rolls of Rennet Potion and Mega Elixir";break;
+    case "unlock":CHEESES.forEach(c=>s.got[c.n]=s.got[c.n]||1);s.best=BYRARE[0].n;msg="All 2,400 cheeses unlocked. Was it worth it?";break;
+    case "ach":ACH.forEach(a=>s.ach[a[0]]=1);msg="All achievements unlocked";break;
+    case "resetach":s.ach={};msg="Achievements reset";break;
+  }
+  tone(1200,.08,"square",.06);toast("🛠️ "+msg);save();render();
+};
+
+// ---------- buttons ----------
+$("colbtn").onclick=()=>{const c=$("col"),open=c.hidden;c.hidden=!open;
+  $("colbtn").setAttribute("aria-expanded",open);$("colbtn").textContent=open?"📖 Hide collection":"📖 Collection";render()};
+$("roll").onclick=roll;
+let stopLv=99;$("astop").onchange=()=>stopLv=+$("astop").value;
+addEventListener("keydown",e=>{if(e.code==="Space"&&!/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)){e.preventDefault();roll()}});
+function setAuto(v){auto=v;document.querySelectorAll(".autobtn").forEach(b=>b.setAttribute("aria-pressed",v));if(v)roll()}
+document.querySelectorAll(".autobtn").forEach(b=>b.onclick=()=>setAuto(!auto));
+const setMute=()=>document.querySelectorAll(".mutebtn").forEach(b=>{b.textContent=(muted?"🔇":"🔊")+(b.dataset.l?" "+b.dataset.l:"");b.setAttribute("aria-pressed",muted)});
+document.querySelectorAll(".mutebtn").forEach(b=>b.onclick=()=>{muted=!muted;setMute();try{localStorage.setItem("cheese-mute",muted?"1":"0")}catch(e){}});
+setMute();
+let armed=false;
+$("reset").onclick=()=>{
+  if(!armed){armed=true;$("reset").textContent="Tap again to delete";setTimeout(()=>{armed=false;$("reset").textContent="Reset save"},3000);return}
+  s=fresh();save();render();armed=false;$("reset").textContent="Reset save";
+};
+render();
+</script>
+</body>
+</html>
